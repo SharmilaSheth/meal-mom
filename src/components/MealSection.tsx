@@ -89,19 +89,18 @@ export function MealSection({
 
       {open && (
         <div className="space-y-5 border-t border-border px-4 pb-6 pt-5 sm:px-6">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && submit()}
-              placeholder="Add an ingredient you have at home"
-              aria-label={`New ${meal.label} item`}
-              className="rounded-2xl bg-background"
-            />
-            <Button onClick={submit} className="shrink-0 rounded-2xl">
-              <Plus className="h-4 w-4" aria-hidden="true" /> Add Item
-            </Button>
-          </div>
+          <Input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                submit();
+              }
+            }}
+            placeholder="Add an ingredient you have at home (press Enter)"
+            aria-label={`New ${meal.label} item`}
+            className="rounded-2xl bg-background"
+          />
 
           {data.items.length === 0 ? (
             <p className="rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
