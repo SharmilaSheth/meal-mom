@@ -7,13 +7,13 @@ import { MEALS, useMealPlan, type MealId } from "@/lib/meal-store";
 export const Route = createFileRoute("/home")({
   head: () => ({
     meta: [
-      { title: "Today's Meals — Little Plates" },
+      { title: "Today's Meals — MOM'S SECRET" },
       {
         name: "description",
         content:
           "Tap breakfast, lunch, snacks or dinner to add food items, quantities and recipe notes for your kids — all on one page.",
       },
-      { property: "og:title", content: "Today's Meals — Little Plates" },
+      { property: "og:title", content: "Today's Meals — MOM'S SECRET" },
       {
         property: "og:description",
         content: "Add food items, quantities and recipe notes for every meal on one page.",
@@ -32,7 +32,7 @@ function Home() {
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-            Little Plates
+            MOM'S SECRET
           </p>
           <h1 className="mt-1 truncate font-display text-3xl font-bold tracking-tight">
             Today's Meals
