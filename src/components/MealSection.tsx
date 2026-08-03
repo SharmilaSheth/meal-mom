@@ -14,6 +14,7 @@ type Props = {
   open: boolean;
   onToggle: () => void;
   onAddItem: (name: string) => void;
+  onAddSuggestion: (name: string, recipe: string) => void;
   onUpdateItem: (id: string, patch: { name?: string; quantity?: string; recipe?: string }) => void;
   onRemoveItem: (id: string) => void;
   onNotesChange: (notes: string) => void;
@@ -25,6 +26,7 @@ export function MealSection({
   open,
   onToggle,
   onAddItem,
+  onAddSuggestion,
   onUpdateItem,
   onRemoveItem,
   onNotesChange,
