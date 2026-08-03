@@ -118,6 +118,45 @@ export function useMealPlan() {
     [],
   );
 
+  const addItemWithRecipe = useCallback((meal: MealId, name: string, recipe: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setRecipes((prev) => ({ ...prev, [recipeKey(trimmed)]: recipe }));
+    setPlan((prev) => ({
+      ...prev,
+      [meal]: {
+        ...prev[meal],
+        items: [
+          ...prev[meal].items,
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            name: trimmed,
+            quantity: "",
+            recipe,
+          },
+        ],
+      },
+    }));
+  }, []);
+
+  const updateItemUnused = useCallback(
+    (meal: MealId, id: string, patch: Partial<Omit<MealItem, "id">>) => {
+      setPlan((prev) => {
+        const items = prev[meal].items.map((it) => (it.id === id ? { ...it, ...patch } : it));
+        if (patch.recipe !== undefined) {
+          const item = items.find((it) => it.id === id);
+          if (item) {
+            const key = recipeKey(item.name);
+            const recipe = patch.recipe as string;
+            setRecipes((prevRecipes) => ({ ...prevRecipes, [key]: recipe }));
+          }
+        }
+        return { ...prev, [meal]: { ...prev[meal], items } };
+      });
+    },
+    [],
+  );
+
   const removeItem = useCallback((meal: MealId, id: string) => {
     setPlan((prev) => ({
       ...prev,
@@ -129,5 +168,7 @@ export function useMealPlan() {
     setPlan((prev) => ({ ...prev, [meal]: { ...prev[meal], notes } }));
   }, []);
 
-  return { plan, recipes, ready, addItem, updateItem, removeItem, setNotes };
+  void updateItemUnused;
+
+  return { plan, recipes, ready, addItem, addItemWithRecipe, updateItem, removeItem, setNotes };
 }
