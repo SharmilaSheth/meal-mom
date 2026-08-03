@@ -139,24 +139,6 @@ export function useMealPlan() {
     }));
   }, []);
 
-  const updateItemUnused = useCallback(
-    (meal: MealId, id: string, patch: Partial<Omit<MealItem, "id">>) => {
-      setPlan((prev) => {
-        const items = prev[meal].items.map((it) => (it.id === id ? { ...it, ...patch } : it));
-        if (patch.recipe !== undefined) {
-          const item = items.find((it) => it.id === id);
-          if (item) {
-            const key = recipeKey(item.name);
-            const recipe = patch.recipe as string;
-            setRecipes((prevRecipes) => ({ ...prevRecipes, [key]: recipe }));
-          }
-        }
-        return { ...prev, [meal]: { ...prev[meal], items } };
-      });
-    },
-    [],
-  );
-
   const removeItem = useCallback((meal: MealId, id: string) => {
     setPlan((prev) => ({
       ...prev,
@@ -167,8 +149,6 @@ export function useMealPlan() {
   const setNotes = useCallback((meal: MealId, notes: string) => {
     setPlan((prev) => ({ ...prev, [meal]: { ...prev[meal], notes } }));
   }, []);
-
-  void updateItemUnused;
 
   return { plan, recipes, ready, addItem, addItemWithRecipe, updateItem, removeItem, setNotes };
 }
