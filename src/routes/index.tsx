@@ -5,13 +5,13 @@ import logo from "@/assets/logo.png";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Little Plates — Kids' Meal Planner for Busy Mornings" },
+      { title: "MOM'S SECRET — Kids' Meal Planner for Busy Mornings" },
       {
         name: "description",
         content:
-          "Little Plates helps working mothers plan breakfast, lunch, snacks and dinner for their kids in seconds, with items, quantities and recipe notes in one place.",
+          "MOM'S SECRET helps working mothers plan breakfast, lunch, snacks and dinner for their kids in seconds, with items, quantities and recipe notes in one place.",
       },
-      { property: "og:title", content: "Little Plates — Kids' Meal Planner" },
+      { property: "og:title", content: "MOM'S SECRET — Kids' Meal Planner" },
       {
         property: "og:description",
         content: "Plan breakfast, lunch, snacks and dinner for your kids in seconds.",
@@ -34,13 +34,13 @@ function Splash() {
       <div className="animate-in fade-in zoom-in-95 duration-700">
         <img
           src={logo}
-          alt="Little Plates logo"
+          alt="MOM'S SECRET logo"
           width={816}
           height={816}
           className="mx-auto h-40 w-40 drop-shadow-xl sm:h-52 sm:w-52"
         />
         <h1 className="mt-6 font-display text-4xl font-bold tracking-tight sm:text-5xl">
-          Little Plates
+          MOM'S SECRET
         </h1>
         <p className="mt-3 text-sm text-muted-foreground sm:text-base">
           Meal ideas for your little ones, ready before the school bus.

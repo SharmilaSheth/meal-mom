@@ -77,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Little Plates — Kids' Meal Planner" },
+      { title: "MOM'S SECRET — Kids' Meal Planner" },
       {
         name: "description",
         content: "Plan breakfast, lunch, snacks and dinner for your kids in seconds.",
