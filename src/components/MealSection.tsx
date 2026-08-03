@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { ChevronDown, Plus, Trash2, NotebookPen } from "lucide-react";
+import { ChevronDown, Plus, Trash2, NotebookPen, Sparkles, Loader2 } from "lucide-react";
 import notepad from "@/assets/notepad.jpg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useServerFn } from "@tanstack/react-start";
+import { suggestDishes, type DishSuggestion } from "@/lib/suggestions.functions";
 import type { MealId, MealData } from "@/lib/meal-store";
 
 type Props = {
@@ -12,6 +14,7 @@ type Props = {
   open: boolean;
   onToggle: () => void;
   onAddItem: (name: string) => void;
+  onAddSuggestion: (name: string, recipe: string) => void;
   onUpdateItem: (id: string, patch: { name?: string; quantity?: string; recipe?: string }) => void;
   onRemoveItem: (id: string) => void;
   onNotesChange: (notes: string) => void;
@@ -23,16 +26,37 @@ export function MealSection({
   open,
   onToggle,
   onAddItem,
+  onAddSuggestion,
   onUpdateItem,
   onRemoveItem,
   onNotesChange,
 }: Props) {
   const [draft, setDraft] = useState("");
   const [recipeOpen, setRecipeOpen] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<DishSuggestion[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const getSuggestions = useServerFn(suggestDishes);
 
   const submit = () => {
     onAddItem(draft);
     setDraft("");
+  };
+
+  const askAi = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await getSuggestions({
+        data: { meal: meal.label, items: data.items.map((it) => it.name) },
+      });
+      setSuggestions(result.suggestions);
+      setError(result.error ?? (result.suggestions.length === 0 ? "No dishes found for these items." : null));
+    } catch {
+      setError("Something went wrong while asking for ideas.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -70,7 +94,7 @@ export function MealSection({
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && submit()}
-              placeholder={`Add a food item for ${meal.label.toLowerCase()}`}
+              placeholder="Add an ingredient you have at home"
               aria-label={`New ${meal.label} item`}
               className="rounded-2xl bg-background"
             />
@@ -81,7 +105,7 @@ export function MealSection({
 
           {data.items.length === 0 ? (
             <p className="rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
-              No items yet — add one above and set its quantity and recipe.
+              No ingredients yet — add what you have at home, then ask for dish ideas.
             </p>
           ) : (
             <ul className="space-y-3">
@@ -132,6 +156,53 @@ export function MealSection({
                 </li>
               ))}
             </ul>
+          )}
+
+          {data.items.length > 0 && (
+            <div className="space-y-3">
+              <Button
+                onClick={askAi}
+                disabled={loading}
+                variant="secondary"
+                className="w-full rounded-2xl"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
+                {loading ? "Finding dishes…" : `What can I make for ${meal.label.toLowerCase()}?`}
+              </Button>
+
+              {error && (
+                <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+
+              {suggestions.length > 0 && (
+                <ul className="space-y-3">
+                  {suggestions.map((s) => (
+                    <li key={s.name} className="rounded-2xl border border-border bg-background p-4">
+                      <p className="font-display text-base font-semibold">{s.name}</p>
+                      {s.usesItems.length > 0 && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Uses: {s.usesItems.join(", ")}
+                        </p>
+                      )}
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{s.recipe}</p>
+                      <Button
+                        variant="ghost"
+                        className="mt-2 rounded-xl px-2"
+                        onClick={() => onAddSuggestion(s.name, s.recipe)}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" /> Save as dish
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
 
           <div>

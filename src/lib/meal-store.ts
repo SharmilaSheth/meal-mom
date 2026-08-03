@@ -16,6 +16,10 @@ export type MealData = {
 
 export type MealPlan = Record<MealId, MealData>;
 
+export type RecipeLibrary = Record<string, string>;
+
+export const recipeKey = (name: string) => name.trim().toLowerCase();
+
 export const MEALS: { id: MealId; label: string; emoji: string; hint: string }[] = [
   { id: "breakfast", label: "Breakfast", emoji: "🍳", hint: "Idli, dosa, oats" },
   { id: "lunch", label: "Lunch", emoji: "🍱", hint: "Rice, roti, pasta" },
@@ -24,6 +28,7 @@ export const MEALS: { id: MealId; label: string; emoji: string; hint: string }[]
 ];
 
 const STORAGE_KEY = "little-plates-meal-plan-v1";
+const RECIPES_KEY = "little-plates-recipe-library-v1";
 
 const emptyPlan = (): MealPlan => ({
   breakfast: { items: [], notes: "" },
@@ -44,12 +49,24 @@ function load(): MealPlan {
   }
 }
 
+function loadRecipes(): RecipeLibrary {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(RECIPES_KEY);
+    return raw ? (JSON.parse(raw) as RecipeLibrary) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function useMealPlan() {
   const [plan, setPlan] = useState<MealPlan>(emptyPlan);
+  const [recipes, setRecipes] = useState<RecipeLibrary>({});
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     setPlan(load());
+    setRecipes(loadRecipes());
     setReady(true);
   }, []);
 
@@ -57,6 +74,11 @@ export function useMealPlan() {
     if (!ready) return;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(plan));
   }, [plan, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    window.localStorage.setItem(RECIPES_KEY, JSON.stringify(recipes));
+  }, [recipes, ready]);
 
   const addItem = useCallback((meal: MealId, name: string) => {
     const trimmed = name.trim();
@@ -71,7 +93,7 @@ export function useMealPlan() {
             id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             name: trimmed,
             quantity: "",
-            recipe: "",
+            recipe: loadRecipes()[recipeKey(trimmed)] ?? "",
           },
         ],
       },
@@ -80,16 +102,42 @@ export function useMealPlan() {
 
   const updateItem = useCallback(
     (meal: MealId, id: string, patch: Partial<Omit<MealItem, "id">>) => {
-      setPlan((prev) => ({
-        ...prev,
-        [meal]: {
-          ...prev[meal],
-          items: prev[meal].items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
-        },
-      }));
+      setPlan((prev) => {
+        const items = prev[meal].items.map((it) => (it.id === id ? { ...it, ...patch } : it));
+        if (patch.recipe !== undefined) {
+          const item = items.find((it) => it.id === id);
+          if (item) {
+            const key = recipeKey(item.name);
+            const recipe = patch.recipe as string;
+            setRecipes((prevRecipes) => ({ ...prevRecipes, [key]: recipe }));
+          }
+        }
+        return { ...prev, [meal]: { ...prev[meal], items } };
+      });
     },
     [],
   );
+
+  const addItemWithRecipe = useCallback((meal: MealId, name: string, recipe: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setRecipes((prev) => ({ ...prev, [recipeKey(trimmed)]: recipe }));
+    setPlan((prev) => ({
+      ...prev,
+      [meal]: {
+        ...prev[meal],
+        items: [
+          ...prev[meal].items,
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            name: trimmed,
+            quantity: "",
+            recipe,
+          },
+        ],
+      },
+    }));
+  }, []);
 
   const removeItem = useCallback((meal: MealId, id: string) => {
     setPlan((prev) => ({
@@ -102,5 +150,5 @@ export function useMealPlan() {
     setPlan((prev) => ({ ...prev, [meal]: { ...prev[meal], notes } }));
   }, []);
 
-  return { plan, ready, addItem, updateItem, removeItem, setNotes };
+  return { plan, recipes, ready, addItem, addItemWithRecipe, updateItem, removeItem, setNotes };
 }

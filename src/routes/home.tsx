@@ -24,7 +24,7 @@ export const Route = createFileRoute("/home")({
 });
 
 function Home() {
-  const { plan, addItem, updateItem, removeItem, setNotes } = useMealPlan();
+  const { plan, addItem, addItemWithRecipe, updateItem, removeItem, setNotes } = useMealPlan();
   const [openMeal, setOpenMeal] = useState<MealId | null>("breakfast");
 
   return (
@@ -60,6 +60,7 @@ function Home() {
             open={openMeal === meal.id}
             onToggle={() => setOpenMeal(openMeal === meal.id ? null : meal.id)}
             onAddItem={(name) => addItem(meal.id, name)}
+            onAddSuggestion={(name, recipe) => addItemWithRecipe(meal.id, name, recipe)}
             onUpdateItem={(id, patch) => updateItem(meal.id, id, patch)}
             onRemoveItem={(id) => removeItem(meal.id, id)}
             onNotesChange={(notes) => setNotes(meal.id, notes)}
