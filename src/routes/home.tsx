@@ -43,7 +43,7 @@ function Home() {
         </div>
         <img
           src={logo}
-          alt="Little Plates logo"
+          alt="MOM'S SECRET logo"
           loading="lazy"
           width={816}
           height={816}
