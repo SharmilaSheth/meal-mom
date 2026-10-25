@@ -75,9 +75,9 @@ export function MealSection({
                 {suggestions.map((s) => (
                   <li key={s.name} className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
                     <p className="font-display text-base font-semibold">{s.name}</p>
-                    {s.usesItems.length > 0 && (
+                    {(s.usesItems ?? []).length > 0 && (
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Uses: {s.usesItems.join(", ")}
+                        Uses: {(s.usesItems ?? []).join(", ")}
                       </p>
                     )}
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{s.recipe}</p>
