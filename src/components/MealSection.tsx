@@ -1,63 +1,42 @@
 import { useState } from "react";
-import { ChevronDown, Plus, Trash2, NotebookPen, Sparkles, Loader2 } from "lucide-react";
+import { ChefHat, ChevronDown, NotebookPen, Plus, Trash2 } from "lucide-react";
 import notepad from "@/assets/notepad.jpg";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useServerFn } from "@tanstack/react-start";
-import { suggestDishes, type DishSuggestion } from "@/lib/suggestions.functions";
-import type { MealId, MealData } from "@/lib/meal-store";
+import type { DishSuggestion } from "@/lib/suggestions.functions";
+import type { MealData } from "@/lib/meal-store";
 
 type Props = {
-  meal: { id: MealId; label: string; emoji: string; hint: string };
+  meal: { id: string; label: string; emoji: string; hint: string };
   data: MealData;
+  suggestions: DishSuggestion[];
   open: boolean;
   onToggle: () => void;
-  onAddItem: (name: string) => void;
-  onAddSuggestion: (name: string, recipe: string) => void;
-  onUpdateItem: (id: string, patch: { name?: string; quantity?: string; recipe?: string }) => void;
-  onRemoveItem: (id: string) => void;
+  onSaveSuggestion: (s: DishSuggestion) => void;
+  onRemoveDish: (id: string) => void;
+  onUpdateDishRecipe: (id: string, recipe: string) => void;
   onNotesChange: (notes: string) => void;
 };
 
 export function MealSection({
   meal,
   data,
+  suggestions,
   open,
   onToggle,
-  onAddItem,
-  onAddSuggestion,
-  onUpdateItem,
-  onRemoveItem,
+  onSaveSuggestion,
+  onRemoveDish,
+  onUpdateDishRecipe,
   onNotesChange,
 }: Props) {
-  const [draft, setDraft] = useState("");
   const [recipeOpen, setRecipeOpen] = useState<string | null>(null);
-  const [suggestions, setSuggestions] = useState<DishSuggestion[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const getSuggestions = useServerFn(suggestDishes);
 
-  const submit = () => {
-    onAddItem(draft);
-    setDraft("");
-  };
-
-  const askAi = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await getSuggestions({
-        data: { meal: meal.label, items: data.items.map((it) => it.name) },
-      });
-      setSuggestions(result.suggestions);
-      setError(result.error ?? (result.suggestions.length === 0 ? "No dishes found for these items." : null));
-    } catch {
-      setError("Something went wrong while asking for ideas.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const summary =
+    suggestions.length > 0
+      ? `${suggestions.length} idea${suggestions.length > 1 ? "s" : ""} from your ingredients`
+      : data.dishes.length > 0
+        ? `${data.dishes.length} dish${data.dishes.length > 1 ? "es" : ""} saved`
+        : meal.hint;
 
   return (
     <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-card">
@@ -73,9 +52,7 @@ export function MealSection({
           </span>
           <span className="min-w-0">
             <span className="block truncate font-display text-lg font-semibold">{meal.label}</span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {data.items.length > 0 ? `${data.items.length} item(s) planned` : meal.hint}
-            </span>
+            <span className="block truncate text-xs text-muted-foreground">{summary}</span>
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-secondary-foreground">
@@ -89,124 +66,86 @@ export function MealSection({
 
       {open && (
         <div className="space-y-5 border-t border-border px-4 pb-6 pt-5 sm:px-6">
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                submit();
-              }
-            }}
-            placeholder="Add an ingredient you have at home (press Enter)"
-            aria-label={`New ${meal.label} item`}
-            className="rounded-2xl bg-background"
-          />
-
-          {data.items.length === 0 ? (
-            <p className="rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
-              No ingredients yet — add what you have at home, then ask for dish ideas.
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {data.items.map((item) => (
-                <li key={item.id} className="rounded-2xl bg-muted/50 p-3">
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                    <p className="min-w-0 truncate font-semibold">{item.name}</p>
+          {suggestions.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Ideas from your ingredients
+              </h3>
+              <ul className="space-y-3">
+                {suggestions.map((s) => (
+                  <li key={s.name} className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
+                    <p className="font-display text-base font-semibold">{s.name}</p>
+                    {(s.usesItems ?? []).length > 0 && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Uses: {(s.usesItems ?? []).join(", ")}
+                      </p>
+                    )}
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{s.recipe}</p>
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="shrink-0 rounded-full"
-                      aria-label={`Remove ${item.name}`}
-                      onClick={() => onRemoveItem(item.id)}
+                      className="mt-2 rounded-xl px-2"
+                      onClick={() => onSaveSuggestion(s)}
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <Plus className="h-4 w-4" aria-hidden="true" /> Save this dish
                     </Button>
-                  </div>
-
-                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Quantity
-                      <Input
-                        value={item.quantity}
-                        onChange={(e) => onUpdateItem(item.id, { quantity: e.target.value })}
-                        placeholder="e.g. 2 sandwiches"
-                        className="h-9 rounded-xl bg-background text-sm font-normal normal-case tracking-normal"
-                      />
-                    </label>
-                    <Button
-                      variant="secondary"
-                      className="shrink-0 rounded-xl"
-                      onClick={() => setRecipeOpen(recipeOpen === item.id ? null : item.id)}
-                    >
-                      <NotebookPen className="h-4 w-4" aria-hidden="true" />
-                      {item.recipe ? "Edit Recipe" : "Add Recipe"}
-                    </Button>
-                  </div>
-
-                  {recipeOpen === item.id && (
-                    <Textarea
-                      value={item.recipe}
-                      onChange={(e) => onUpdateItem(item.id, { recipe: e.target.value })}
-                      placeholder={"Ingredients\n• Bread\n• Butter\n\nSteps\n1. Apply butter."}
-                      rows={6}
-                      className="mt-3 rounded-2xl bg-background"
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
-          {data.items.length > 0 && (
+          {suggestions.length === 0 && data.dishes.length === 0 && (
+            <p className="rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
+              Add ingredients in the box above, then tap “Plan today’s meals” to get {meal.label.toLowerCase()} ideas.
+            </p>
+          )}
+
+          {data.dishes.length > 0 && (
             <div className="space-y-3">
-              <Button
-                onClick={askAi}
-                disabled={loading}
-                variant="secondary"
-                className="w-full rounded-2xl"
-              >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                )}
-                {loading ? "Finding dishes…" : `What can I make for ${meal.label.toLowerCase()}?`}
-              </Button>
-
-              {error && (
-                <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                  {error}
-                </p>
-              )}
-
-              {suggestions.length > 0 && (
-                <ul className="space-y-3">
-                  {suggestions.map((s) => (
-                    <li key={s.name} className="rounded-2xl border border-border bg-background p-4">
-                      <p className="font-display text-base font-semibold">{s.name}</p>
-                      {s.usesItems.length > 0 && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Uses: {s.usesItems.join(", ")}
-                        </p>
-                      )}
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{s.recipe}</p>
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Saved dishes
+              </h3>
+              <ul className="space-y-3">
+                {data.dishes.map((dish) => (
+                  <li key={dish.id} className="rounded-2xl bg-muted/50 p-4">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                      <p className="min-w-0 truncate font-display text-base font-semibold">{dish.name}</p>
                       <Button
                         variant="ghost"
-                        className="mt-2 rounded-xl px-2"
-                        onClick={() => onAddSuggestion(s.name, s.recipe)}
+                        size="icon"
+                        className="shrink-0 rounded-full"
+                        aria-label={`Remove ${dish.name}`}
+                        onClick={() => onRemoveDish(dish.id)}
                       >
-                        <Plus className="h-4 w-4" aria-hidden="true" /> Save as dish
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                    </div>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{dish.recipe}</p>
+                    <Button
+                      variant="secondary"
+                      className="mt-3 rounded-xl"
+                      onClick={() => setRecipeOpen(recipeOpen === dish.id ? null : dish.id)}
+                    >
+                      <NotebookPen className="h-4 w-4" aria-hidden="true" /> Edit Recipe
+                    </Button>
+                    {recipeOpen === dish.id && (
+                      <Textarea
+                        value={dish.recipe}
+                        onChange={(e) => onUpdateDishRecipe(dish.id, e.target.value)}
+                        placeholder={"Ingredients\n• Bread\n• Butter\n\nSteps\n1. Apply butter."}
+                        rows={6}
+                        className="mt-3 rounded-2xl bg-background"
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
           <div>
             <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Recipe Notes
+              <ChefHat className="mr-1 inline h-4 w-4" aria-hidden="true" /> Recipe Notes
             </h3>
             <div className="relative overflow-hidden rounded-2xl shadow-soft">
               <img
