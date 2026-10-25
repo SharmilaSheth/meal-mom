@@ -9,12 +9,12 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "MOM'S SECRET helps working mothers plan breakfast, lunch, snacks and dinner for their kids in seconds, with items, quantities and recipe notes in one place.",
+          "MOM'S SECRET helps working mothers plan breakfast, lunch, snacks and dinner for their kids — enter the ingredients you have at home and get meal ideas with recipes in one place.",
       },
       { property: "og:title", content: "MOM'S SECRET — Kids' Meal Planner" },
       {
         property: "og:description",
-        content: "Plan breakfast, lunch, snacks and dinner for your kids in seconds.",
+        content: "Enter your ingredients and get meal ideas for the whole day.",
       },
     ],
   }),
