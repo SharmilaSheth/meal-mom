@@ -133,7 +133,7 @@ export function useMealPlan() {
     setPantry(loadPantry());
     setPlan(loadPlan());
     setRecipes(loadRecipes());
-    setSuggested(readJson<SuggestedPlan>(SUGGESTIONS_KEY) ?? {});
+    setSuggested(sanitizeSuggestions(readJson<SuggestedPlan>(SUGGESTIONS_KEY)));
     setReady(true);
   }, []);
 
