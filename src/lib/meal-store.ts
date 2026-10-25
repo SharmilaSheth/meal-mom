@@ -7,7 +7,7 @@ export type PantryItem = { id: string; name: string };
 export type Dish = {
   id: string;
   name: string;
-  usesItems: string[];
+  usesItems?: string[];
   recipe: string;
 };
 
@@ -97,6 +97,19 @@ function loadPlan(): MealPlan {
 
 function loadRecipes(): RecipeLibrary {
   return readJson<RecipeLibrary>(RECIPES_KEY) ?? {};
+}
+
+function sanitizeSuggestions(raw: SuggestedPlan | null): SuggestedPlan {
+  if (!raw) return {};
+  const clean: SuggestedPlan = {};
+  for (const meal of MEAL_KEYS) {
+    const list = raw[meal];
+    if (!Array.isArray(list)) continue;
+    clean[meal] = list
+      .filter((d) => d && typeof d.name === "string" && typeof d.recipe === "string")
+      .map((d) => ({ ...d, usesItems: Array.isArray(d.usesItems) ? d.usesItems : [] }));
+  }
+  return clean;
 }
 
 export type SuggestedPlan = Partial<Record<MealId, DishSuggestion[]>>;
