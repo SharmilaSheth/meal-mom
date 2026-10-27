@@ -2,7 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const Input = z.object({
-  items: z.array(z.string().min(1).max(80)).min(1).max(40),
+  items: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(80),
+        quantity: z.string().max(40).catch(""),
+      }),
+    )
+    .min(1)
+    .max(40),
 });
 
 export type DishSuggestion = {
