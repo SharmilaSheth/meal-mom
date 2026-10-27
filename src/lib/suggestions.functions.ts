@@ -44,8 +44,12 @@ export const planMeals = createServerFn({ method: "POST" })
       const key = process.env["LOVABLE_API_KEY"];
       if (!key) return { plan: {}, error: "AI is not configured yet." };
 
-      const prompt = `A parent has these ingredients available at home: ${data.items.join(", ")}.
-For each meal — breakfast, lunch, snacks, dinner — suggest 2 kid-friendly dishes they can make mostly with these ingredients.
+      const itemLines = data.items
+        .map((it) => (it.quantity ? `- ${it.name} (${it.quantity})` : `- ${it.name}`))
+        .join("\n");
+      const prompt = `A parent has these ingredients available at home (with the quantity they have, when given):
+${itemLines}
+For each meal — breakfast, lunch, snacks, dinner — suggest 2 kid-friendly dishes they can make mostly with these ingredients. Respect the available quantities — do not use more of an ingredient than they have.
 For each dish give a short recipe with an "Ingredients" list and numbered "Steps" (max 6 steps).
 Reply with JSON only, using exactly these keys:
 {"breakfast":[{"name":"...","usesItems":["..."],"recipe":"Ingredients\\n• ...\\n\\nSteps\\n1. ..."}],"lunch":[...],"snacks":[...],"dinner":[...]}`;

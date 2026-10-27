@@ -47,9 +47,11 @@ function Home() {
   const [error, setError] = useState<string | null>(null);
   const getPlan = useServerFn(planMeals);
 
-  const submit = () => {
-    addPantryItem(draft);
-    setDraft("");
+  const addItem = () => {
+    addPantryItem(nameDraft, qtyDraft);
+    setNameDraft("");
+    setQtyDraft("");
+    nameInputRef.current?.focus();
   };
 
   const askAi = async () => {
