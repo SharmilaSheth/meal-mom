@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export type MealId = "breakfast" | "lunch" | "snacks" | "dinner";
 
-export type PantryItem = { id: string; name: string };
+export type PantryItem = { id: string; name: string; quantity: string };
 
 export type Dish = {
   id: string;
@@ -42,7 +42,7 @@ const emptyPlan = (): MealPlan => ({
   dinner: { dishes: [], notes: "" },
 });
 
-type OldMealData = { items?: { name?: string; recipe?: string }[]; notes?: string };
+type OldMealData = { items?: { name?: string; recipe?: string; quantity?: string }[]; notes?: string };
 
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
@@ -61,14 +61,14 @@ function loadPantry(): PantryItem[] {
   // One-time migration: previous version stored ingredients inside each meal.
   const old = readJson<Partial<MealPlan>>(OLD_PLAN_KEY);
   if (!old) return [];
-  const names: string[] = [];
+  const names: { name: string; quantity: string }[] = [];
   for (const meal of Object.values(old)) {
     for (const item of (meal as OldMealData)?.items ?? []) {
       const name = item?.name?.trim();
-      if (name && !names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
+      if (name && !names.some((n) => n.name.toLowerCase() === name.toLowerCase())) names.push({ name, quantity: item?.quantity?.trim() ?? "" });
     }
   }
-  return names.map((name) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name }));
+  return names.map((entry) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, ...entry }));
 }
 
 function loadPlan(): MealPlan {
@@ -153,15 +153,20 @@ export function useMealPlan() {
     if (ready) window.localStorage.setItem(SUGGESTIONS_KEY, JSON.stringify(suggested));
   }, [suggested, ready]);
 
-  const addPantryItem = useCallback((name: string) => {
+  const addPantryItem = useCallback((name: string, quantity: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
+    const qty = quantity.trim();
     setPantry((prev) =>
       prev.some((it) => it.name.toLowerCase() === trimmed.toLowerCase())
         ? prev
         : [
             ...prev,
-            { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: trimmed },
+            {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              name: trimmed,
+              quantity: qty,
+            },
           ],
     );
   }, []);

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, Sparkles, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import logo from "@/assets/logo.png";
@@ -42,14 +42,18 @@ function Home() {
     setSuggested,
   } = useMealPlan();
   const [openMeal, setOpenMeal] = useState<MealId | null>("breakfast");
-  const [draft, setDraft] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
+  const [qtyDraft, setQtyDraft] = useState("");
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const getPlan = useServerFn(planMeals);
 
-  const submit = () => {
-    addPantryItem(draft);
-    setDraft("");
+  const addItem = () => {
+    addPantryItem(nameDraft, qtyDraft);
+    setNameDraft("");
+    setQtyDraft("");
+    nameInputRef.current?.focus();
   };
 
   const askAi = async () => {
@@ -57,7 +61,9 @@ function Home() {
     setError(null);
     try {
       const result = await getPlan({
-        data: { items: pantry.map((it) => it.name) },
+        data: {
+          items: pantry.map((it) => ({ name: it.name, quantity: it.quantity ?? "" })),
+        },
       });
       setSuggested(result.plan);
       setError(result.error ?? null);
@@ -95,21 +101,37 @@ function Home() {
       <section className="mt-7 rounded-3xl border border-border bg-card p-4 shadow-card sm:p-5">
         <h2 className="font-display text-lg font-semibold">My Ingredients</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Everything you have at home — press Enter after each one.
+          Add each item with its quantity — press Enter after each one.
         </p>
-        <Input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          placeholder="e.g. bread, eggs, tomato (press Enter)"
-          aria-label="New ingredient"
-          className="mt-3 rounded-2xl bg-background"
-        />
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_130px] gap-2">
+          <Input
+            ref={nameInputRef}
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addItem();
+              }
+            }}
+            placeholder="e.g. eggs, bread, tomato"
+            aria-label="New ingredient"
+            className="rounded-2xl bg-background"
+          />
+          <Input
+            value={qtyDraft}
+            onChange={(e) => setQtyDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addItem();
+              }
+            }}
+            placeholder="Qty"
+            aria-label="Ingredient quantity"
+            className="rounded-2xl bg-background"
+          />
+        </div>
 
         {pantry.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -118,7 +140,7 @@ function Home() {
                 key={item.id}
                 className="flex items-center gap-1 rounded-full bg-secondary py-1.5 pl-3 pr-1.5 text-sm font-semibold text-secondary-foreground"
               >
-                {item.name}
+                {item.quantity ? `${item.name} · ${item.quantity}` : item.name}
                 <button
                   type="button"
                   aria-label={`Remove ${item.name}`}
