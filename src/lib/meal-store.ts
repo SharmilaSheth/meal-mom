@@ -42,7 +42,7 @@ const emptyPlan = (): MealPlan => ({
   dinner: { dishes: [], notes: "" },
 });
 
-type OldMealData = { items?: { name?: string; recipe?: string }[]; notes?: string };
+type OldMealData = { items?: { name?: string; recipe?: string; quantity?: string }[]; notes?: string };
 
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
@@ -153,15 +153,20 @@ export function useMealPlan() {
     if (ready) window.localStorage.setItem(SUGGESTIONS_KEY, JSON.stringify(suggested));
   }, [suggested, ready]);
 
-  const addPantryItem = useCallback((name: string) => {
+  const addPantryItem = useCallback((name: string, quantity: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
+    const qty = quantity.trim();
     setPantry((prev) =>
       prev.some((it) => it.name.toLowerCase() === trimmed.toLowerCase())
         ? prev
         : [
             ...prev,
-            { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: trimmed },
+            {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              name: trimmed,
+              quantity: qty,
+            },
           ],
     );
   }, []);
