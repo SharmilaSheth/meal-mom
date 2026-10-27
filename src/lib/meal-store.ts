@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export type MealId = "breakfast" | "lunch" | "snacks" | "dinner";
 
-export type PantryItem = { id: string; name: string };
+export type PantryItem = { id: string; name: string; quantity: string };
 
 export type Dish = {
   id: string;
@@ -65,10 +65,10 @@ function loadPantry(): PantryItem[] {
   for (const meal of Object.values(old)) {
     for (const item of (meal as OldMealData)?.items ?? []) {
       const name = item?.name?.trim();
-      if (name && !names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
+      if (name && !names.some((n) => n.name.toLowerCase() === name.toLowerCase())) names.push({ name, quantity: item?.quantity?.trim() ?? "" });
     }
   }
-  return names.map((name) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name }));
+  return names.map((entry) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, ...entry }));
 }
 
 function loadPlan(): MealPlan {
