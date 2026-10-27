@@ -61,7 +61,7 @@ function loadPantry(): PantryItem[] {
   // One-time migration: previous version stored ingredients inside each meal.
   const old = readJson<Partial<MealPlan>>(OLD_PLAN_KEY);
   if (!old) return [];
-  const names: string[] = [];
+  const names: { name: string; quantity: string }[] = [];
   for (const meal of Object.values(old)) {
     for (const item of (meal as OldMealData)?.items ?? []) {
       const name = item?.name?.trim();
