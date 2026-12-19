@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useRef, useState } from "react";
-import { Loader2, Sparkles, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Loader2, Mic, MicOff, Sparkles, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import logo from "@/assets/logo.png";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,35 @@ import { Button } from "@/components/ui/button";
 import { MealSection } from "@/components/MealSection";
 import { MEALS, useMealPlan, type MealId } from "@/lib/meal-store";
 import { planMeals, type DishSuggestion } from "@/lib/suggestions.functions";
+
+type LocalSpeechResult = {
+  isFinal: boolean;
+  readonly [index: number]: { transcript: string } | undefined;
+};
+
+type LocalSpeechEvent = {
+  resultIndex: number;
+  results: ArrayLike<LocalSpeechResult>;
+};
+
+type LocalSpeechRecognition = {
+  processLocally: boolean;
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: LocalSpeechEvent) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type LocalSpeechRecognitionConstructor = new () => LocalSpeechRecognition;
+
+type SpeechRecognitionWindow = Window & {
+  SpeechRecognition?: LocalSpeechRecognitionConstructor;
+  webkitSpeechRecognition?: LocalSpeechRecognitionConstructor;
+};
 
 export const Route = createFileRoute("/home")({
   head: () => ({
@@ -45,15 +74,103 @@ function Home() {
   const [nameDraft, setNameDraft] = useState("");
   const [qtyDraft, setQtyDraft] = useState("");
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const speechRecognitionRef = useRef<LocalSpeechRecognition | null>(null);
+  const [voiceSupported, setVoiceSupported] = useState<boolean | null>(null);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const getPlan = useServerFn(planMeals);
+
+  useEffect(() => {
+    const speechWindow = window as SpeechRecognitionWindow;
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceSupported(false);
+      return;
+    }
+
+    const recognition = new Recognition();
+    setVoiceSupported("processLocally" in recognition);
+  }, []);
+
+  useEffect(
+    () => () => {
+      speechRecognitionRef.current?.stop();
+    },
+    [],
+  );
 
   const addItem = () => {
     addPantryItem(nameDraft, qtyDraft);
     setNameDraft("");
     setQtyDraft("");
     nameInputRef.current?.focus();
+  };
+
+  const toggleVoiceInput = () => {
+    if (voiceListening) {
+      speechRecognitionRef.current?.stop();
+      return;
+    }
+
+    const speechWindow = window as SpeechRecognitionWindow;
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceMessage("On-device voice input isn't available in this browser. You can still type.");
+      return;
+    }
+
+    const recognition = new Recognition();
+    if (!("processLocally" in recognition)) {
+      setVoiceSupported(false);
+      setVoiceMessage("On-device voice input isn't available in this browser. You can still type.");
+      return;
+    }
+
+    recognition.processLocally = true;
+    recognition.lang = navigator.language || "en-US";
+    recognition.interimResults = false;
+    recognition.continuous = false;
+    recognition.onresult = (event) => {
+      const transcripts: string[] = [];
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        const alternative = result?.[0];
+        if (result?.isFinal && alternative?.transcript) transcripts.push(alternative.transcript);
+      }
+      const transcript = transcripts.join(" ").trim();
+      if (transcript) {
+        setNameDraft(transcript);
+        setVoiceMessage("Check the ingredient, add its quantity, then press Enter.");
+      } else {
+        setVoiceMessage("I didn't hear an ingredient. Please try again.");
+      }
+    };
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed") {
+        setVoiceMessage("Please allow microphone access to use voice input.");
+      } else if (event.error === "language-not-supported") {
+        setVoiceMessage("On-device voice input isn't available for your device language. You can still type.");
+      } else if (event.error !== "aborted") {
+        setVoiceMessage("Voice input couldn't start. Please try again or type your ingredient.");
+      }
+    };
+    recognition.onend = () => {
+      setVoiceListening(false);
+      if (speechRecognitionRef.current === recognition) speechRecognitionRef.current = null;
+    };
+
+    try {
+      speechRecognitionRef.current = recognition;
+      setVoiceMessage(null);
+      setVoiceListening(true);
+      recognition.start();
+    } catch {
+      speechRecognitionRef.current = null;
+      setVoiceListening(false);
+      setVoiceMessage("Voice input couldn't start. Please try again or type your ingredient.");
+    }
   };
 
   const askAi = async () => {
@@ -103,7 +220,7 @@ function Home() {
         <p className="mt-1 text-sm text-muted-foreground">
           Add each item with its quantity — press Enter after each one.
         </p>
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_130px] gap-2">
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_80px_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_130px_auto]">
           <Input
             ref={nameInputRef}
             value={nameDraft}
@@ -131,7 +248,30 @@ function Home() {
             aria-label="Ingredient quantity"
             className="rounded-2xl bg-background"
           />
+          <Button
+            type="button"
+            variant={voiceListening ? "destructive" : "outline"}
+            size="icon"
+            aria-label={voiceListening ? "Stop voice input" : "Start voice input"}
+            aria-pressed={voiceListening}
+            disabled={voiceSupported === false}
+            onClick={toggleVoiceInput}
+            className="shrink-0 rounded-2xl"
+          >
+            {voiceListening ? (
+              <MicOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Mic className="h-4 w-4" aria-hidden="true" />
+            )}
+          </Button>
         </div>
+
+        <p aria-live="polite" className="mt-2 text-xs text-muted-foreground">
+          {voiceMessage ??
+            (voiceSupported === false
+              ? "On-device voice input isn't available in this browser. You can still type."
+              : "Use the microphone to speak one ingredient. Voice stays on this device.")}
+        </p>
 
         {pantry.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-2">
