@@ -2,13 +2,27 @@ import { useCallback, useEffect, useState } from "react";
 
 export type MealId = "breakfast" | "lunch" | "snacks" | "dinner";
 
-export type PantryItem = { id: string; name: string; quantity: string };
+export type NutritionEstimate = {
+  caloriesKcal: number;
+  proteinGrams: number;
+  carbsGrams: number;
+  fatGrams: number;
+  basis: string;
+};
+
+export type PantryItem = {
+  id: string;
+  name: string;
+  quantity: string;
+  nutrition?: NutritionEstimate;
+};
 
 export type Dish = {
   id: string;
   name: string;
   usesItems?: string[];
   recipe: string;
+  nutrition?: NutritionEstimate;
 };
 
 export type MealData = {
@@ -194,6 +208,7 @@ export function useMealPlan() {
                 name,
                 usesItems: suggestion.usesItems,
                 recipe: suggestion.recipe,
+                ...(suggestion.nutrition ? { nutrition: suggestion.nutrition } : {}),
               },
             ],
       },
@@ -209,7 +224,12 @@ export function useMealPlan() {
 
   const updateDishRecipe = useCallback((meal: MealId, id: string, recipe: string) => {
     setPlan((prev) => {
-      const dishes = prev[meal].dishes.map((d) => (d.id === id ? { ...d, recipe } : d));
+      const dishes = prev[meal].dishes.map((d) => {
+        if (d.id !== id) return d;
+        const updated = { ...d, recipe };
+        delete updated.nutrition;
+        return updated;
+      });
       const dish = dishes.find((d) => d.id === id);
       if (dish) {
         const key = recipeKey(dish.name);
@@ -221,6 +241,15 @@ export function useMealPlan() {
 
   const setNotes = useCallback((meal: MealId, notes: string) => {
     setPlan((prev) => ({ ...prev, [meal]: { ...prev[meal], notes } }));
+  }, []);
+
+  const setPantryNutrition = useCallback((nutrition: Record<string, NutritionEstimate>) => {
+    setPantry((prev) =>
+      prev.map((item) => {
+        const estimate = nutrition[recipeKey(item.name)];
+        return estimate ? { ...item, nutrition: estimate } : item;
+      }),
+    );
   }, []);
 
   const clearSuggested = useCallback(() => setSuggested({}), []);
@@ -237,6 +266,7 @@ export function useMealPlan() {
     removeDish,
     updateDishRecipe,
     setNotes,
+    setPantryNutrition,
     setSuggested,
     clearSuggested,
   };
