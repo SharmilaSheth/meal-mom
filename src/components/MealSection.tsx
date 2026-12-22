@@ -2,9 +2,9 @@ import { useState } from "react";
 import { ChefHat, ChevronDown, NotebookPen, Plus, Trash2 } from "lucide-react";
 import notepad from "@/assets/notepad.jpg";
 import { Button } from "@/components/ui/button";
+import { NutritionSummary } from "@/components/NutritionSummary";
 import { Textarea } from "@/components/ui/textarea";
-import type { DishSuggestion } from "@/lib/suggestions.functions";
-import type { MealData } from "@/lib/meal-store";
+import type { DishSuggestion, MealData } from "@/lib/meal-store";
 
 type Props = {
   meal: { id: string; label: string; emoji: string; hint: string };
@@ -73,7 +73,10 @@ export function MealSection({
               </h3>
               <ul className="space-y-3">
                 {suggestions.map((s) => (
-                  <li key={s.name} className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
+                  <li
+                    key={s.name}
+                    className="rounded-2xl border border-primary/30 bg-primary/5 p-4"
+                  >
                     <p className="font-display text-base font-semibold">{s.name}</p>
                     {(s.usesItems ?? []).length > 0 && (
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -81,6 +84,7 @@ export function MealSection({
                       </p>
                     )}
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{s.recipe}</p>
+                    {s.nutrition && <NutritionSummary estimate={s.nutrition} />}
                     <Button
                       variant="ghost"
                       className="mt-2 rounded-xl px-2"
@@ -96,7 +100,8 @@ export function MealSection({
 
           {suggestions.length === 0 && data.dishes.length === 0 && (
             <p className="rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
-              Add ingredients in the box above, then tap “Plan today’s meals” to get {meal.label.toLowerCase()} ideas.
+              Add ingredients in the box above, then tap “Plan today’s meals” to get{" "}
+              {meal.label.toLowerCase()} ideas.
             </p>
           )}
 
@@ -109,7 +114,9 @@ export function MealSection({
                 {data.dishes.map((dish) => (
                   <li key={dish.id} className="rounded-2xl bg-muted/50 p-4">
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                      <p className="min-w-0 truncate font-display text-base font-semibold">{dish.name}</p>
+                      <p className="min-w-0 truncate font-display text-base font-semibold">
+                        {dish.name}
+                      </p>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -121,6 +128,7 @@ export function MealSection({
                       </Button>
                     </div>
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{dish.recipe}</p>
+                    {dish.nutrition && <NutritionSummary estimate={dish.nutrition} />}
                     <Button
                       variant="secondary"
                       className="mt-3 rounded-xl"
@@ -160,7 +168,9 @@ export function MealSection({
                 value={data.notes}
                 onChange={(e) => onNotesChange(e.target.value)}
                 aria-label={`${meal.label} recipe notes`}
-                placeholder={"Ingredients\n------------\n• Bread\n• Butter\n• Cheese\n\nSteps\n---------\n1. Apply butter.\n2. Add cheese.\n3. Toast for 5 minutes."}
+                placeholder={
+                  "Ingredients\n------------\n• Bread\n• Butter\n• Cheese\n\nSteps\n---------\n1. Apply butter.\n2. Add cheese.\n3. Toast for 5 minutes."
+                }
                 rows={10}
                 className="relative resize-none border-0 bg-transparent p-5 font-body text-base leading-8 text-foreground shadow-none focus-visible:ring-0"
               />

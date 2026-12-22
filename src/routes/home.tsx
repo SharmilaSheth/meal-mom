@@ -6,8 +6,9 @@ import logo from "@/assets/logo.png";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { MealSection } from "@/components/MealSection";
-import { MEALS, useMealPlan, type MealId } from "@/lib/meal-store";
-import { planMeals, type DishSuggestion } from "@/lib/suggestions.functions";
+import { NutritionSummary } from "@/components/NutritionSummary";
+import { MEALS, useMealPlan, type DishSuggestion, type MealId } from "@/lib/meal-store";
+import { planMeals, transcribeIngredientAudio } from "@/lib/suggestions.functions";
 
 type LocalSpeechResult = {
   isFinal: boolean;
@@ -68,6 +69,7 @@ function Home() {
     removeDish,
     updateDishRecipe,
     setNotes,
+    setPantryNutrition,
     setSuggested,
   } = useMealPlan();
   const [openMeal, setOpenMeal] = useState<MealId | null>("breakfast");
@@ -75,28 +77,54 @@ function Home() {
   const [qtyDraft, setQtyDraft] = useState("");
   const nameInputRef = useRef<HTMLInputElement>(null);
   const speechRecognitionRef = useRef<LocalSpeechRecognition | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const [voiceSupported, setVoiceSupported] = useState<boolean | null>(null);
+  const [voiceAvailable, setVoiceAvailable] = useState<boolean | null>(null);
   const [voiceListening, setVoiceListening] = useState(false);
+  const [onlineRecording, setOnlineRecording] = useState(false);
+  const [voiceTranscribing, setVoiceTranscribing] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const getPlan = useServerFn(planMeals);
+  const transcribeAudio = useServerFn(transcribeIngredientAudio);
 
   useEffect(() => {
     const speechWindow = window as SpeechRecognitionWindow;
     const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-    if (!Recognition) {
-      setVoiceSupported(false);
-      return;
+    let hasOnDeviceSpeech = false;
+    if (Recognition) {
+      try {
+        hasOnDeviceSpeech = "processLocally" in new Recognition();
+      } catch {
+        hasOnDeviceSpeech = false;
+      }
     }
-
-    const recognition = new Recognition();
-    setVoiceSupported("processLocally" in recognition);
+    const hasRecordingFallback =
+      typeof MediaRecorder !== "undefined" &&
+      typeof navigator.mediaDevices?.getUserMedia === "function";
+    setVoiceSupported(hasOnDeviceSpeech);
+    setVoiceAvailable(hasOnDeviceSpeech || hasRecordingFallback);
+    setVoiceMessage(
+      hasOnDeviceSpeech
+        ? "On-device speech is used when available. If unsupported, a short recording goes to the AI transcription service."
+        : hasRecordingFallback
+          ? "On-device speech isn't available here, so a short recording goes to the AI transcription service."
+          : "Voice input isn't available in this browser. You can still type.",
+    );
   }, []);
 
   useEffect(
     () => () => {
       speechRecognitionRef.current?.stop();
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        recorder.onstop = null;
+        recorder.stop();
+      }
+      audioStreamRef.current?.getTracks().forEach((track) => track.stop());
     },
     [],
   );
@@ -108,23 +136,123 @@ function Home() {
     nameInputRef.current?.focus();
   };
 
+  const startOnlineRecording = async () => {
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setVoiceAvailable(false);
+      setVoiceMessage("Voice input isn't available in this browser. You can still type.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioStreamRef.current = stream;
+      audioChunksRef.current = [];
+
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) =>
+        MediaRecorder.isTypeSupported(type),
+      );
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        setVoiceListening(false);
+        setOnlineRecording(false);
+        setVoiceMessage("Voice input couldn't start. Please try again or type your ingredient.");
+        stream.getTracks().forEach((track) => track.stop());
+        audioStreamRef.current = null;
+        mediaRecorderRef.current = null;
+      };
+      recorder.onstop = async () => {
+        setVoiceListening(false);
+        setOnlineRecording(false);
+        stream.getTracks().forEach((track) => track.stop());
+        audioStreamRef.current = null;
+        mediaRecorderRef.current = null;
+
+        const audio = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        audioChunksRef.current = [];
+        if (audio.size < 1024) {
+          setVoiceMessage("The recording was too short. Please try again and speak for a moment.");
+          return;
+        }
+
+        setVoiceTranscribing(true);
+        setVoiceMessage("Transcribing your ingredient…");
+        try {
+          const extension = audio.type.includes("mp4") ? "mp4" : "webm";
+          const formData = new FormData();
+          formData.append(
+            "audio",
+            new File([audio], `ingredient-audio.${extension}`, { type: audio.type }),
+          );
+          const result = await transcribeAudio({ data: formData });
+          if (result.error) {
+            setVoiceMessage(result.error);
+          } else if (result.transcript) {
+            setNameDraft(result.transcript);
+            setVoiceMessage("Check the ingredient, add its quantity, then press Enter.");
+          } else {
+            setVoiceMessage("I didn't hear an ingredient. Please try again.");
+          }
+        } catch {
+          setVoiceMessage(
+            "Voice transcription couldn't finish. Please try again or type your ingredient.",
+          );
+        } finally {
+          setVoiceTranscribing(false);
+        }
+      };
+
+      recorder.start();
+      setOnlineRecording(true);
+      setVoiceListening(true);
+      setVoiceMessage(
+        "Listening. Tap the microphone to stop; this short recording will be sent for transcription.",
+      );
+    } catch (recordingError) {
+      const denied =
+        recordingError instanceof DOMException &&
+        (recordingError.name === "NotAllowedError" ||
+          recordingError.name === "PermissionDeniedError");
+      setVoiceListening(false);
+      setOnlineRecording(false);
+      setVoiceMessage(
+        denied
+          ? "Please allow microphone access to use voice input."
+          : "Voice input couldn't start. Please try again or type your ingredient.",
+      );
+      audioStreamRef.current?.getTracks().forEach((track) => track.stop());
+      audioStreamRef.current = null;
+    }
+  };
+
   const toggleVoiceInput = () => {
     if (voiceListening) {
-      speechRecognitionRef.current?.stop();
+      if (onlineRecording) {
+        mediaRecorderRef.current?.stop();
+      } else {
+        speechRecognitionRef.current?.stop();
+      }
       return;
     }
 
     const speechWindow = window as SpeechRecognitionWindow;
     const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!Recognition) {
-      setVoiceMessage("On-device voice input isn't available in this browser. You can still type.");
+      void startOnlineRecording();
       return;
     }
 
     const recognition = new Recognition();
     if (!("processLocally" in recognition)) {
       setVoiceSupported(false);
-      setVoiceMessage("On-device voice input isn't available in this browser. You can still type.");
+      void startOnlineRecording();
       return;
     }
 
@@ -151,13 +279,16 @@ function Home() {
       if (event.error === "not-allowed") {
         setVoiceMessage("Please allow microphone access to use voice input.");
       } else if (event.error === "language-not-supported") {
-        setVoiceMessage("On-device voice input isn't available for your device language. You can still type.");
+        setVoiceMessage(
+          "On-device voice input isn't available for your device language. You can still type.",
+        );
       } else if (event.error !== "aborted") {
         setVoiceMessage("Voice input couldn't start. Please try again or type your ingredient.");
       }
     };
     recognition.onend = () => {
       setVoiceListening(false);
+      setOnlineRecording(false);
       if (speechRecognitionRef.current === recognition) speechRecognitionRef.current = null;
     };
 
@@ -182,8 +313,12 @@ function Home() {
           items: pantry.map((it) => ({ name: it.name, quantity: it.quantity ?? "" })),
         },
       });
-      setSuggested(result.plan);
-      setError(result.error ?? null);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setSuggested(result.plan);
+        setPantryNutrition(result.pantryNutrition);
+      }
     } catch {
       setError("Something went wrong while planning your meals.");
     } finally {
@@ -252,9 +387,15 @@ function Home() {
             type="button"
             variant={voiceListening ? "destructive" : "outline"}
             size="icon"
-            aria-label={voiceListening ? "Stop voice input" : "Start voice input"}
+            aria-label={
+              voiceTranscribing
+                ? "Transcribing voice input"
+                : voiceListening
+                  ? "Stop voice input"
+                  : "Start voice input"
+            }
             aria-pressed={voiceListening}
-            disabled={voiceSupported === false}
+            disabled={voiceAvailable === false || voiceTranscribing}
             onClick={toggleVoiceInput}
             className="shrink-0 rounded-2xl"
           >
@@ -269,26 +410,31 @@ function Home() {
         <p aria-live="polite" className="mt-2 text-xs text-muted-foreground">
           {voiceMessage ??
             (voiceSupported === false
-              ? "On-device voice input isn't available in this browser. You can still type."
-              : "Use the microphone to speak one ingredient. Voice stays on this device.")}
+              ? "On-device speech isn't available here; a short recording will be sent for transcription."
+              : "Use the microphone to speak one ingredient. On-device speech is used when available.")}
         </p>
 
         {pantry.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {pantry.map((item) => (
               <li
                 key={item.id}
-                className="flex items-center gap-1 rounded-full bg-secondary py-1.5 pl-3 pr-1.5 text-sm font-semibold text-secondary-foreground"
+                className="rounded-2xl bg-secondary/60 p-2 text-sm font-semibold text-secondary-foreground"
               >
-                {item.quantity ? `${item.name} · ${item.quantity}` : item.name}
-                <button
-                  type="button"
-                  aria-label={`Remove ${item.name}`}
-                  onClick={() => removePantryItem(item.id)}
-                  className="grid h-5 w-5 place-items-center rounded-full transition-colors hover:bg-secondary-foreground/10"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pl-2">
+                  <span className="min-w-0 truncate">
+                    {item.quantity ? `${item.name} · ${item.quantity}` : item.name}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() => removePantryItem(item.id)}
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors hover:bg-secondary-foreground/10"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+                {item.nutrition && <NutritionSummary estimate={item.nutrition} />}
               </li>
             ))}
           </ul>

@@ -56,7 +56,10 @@ const emptyPlan = (): MealPlan => ({
   dinner: { dishes: [], notes: "" },
 });
 
-type OldMealData = { items?: { name?: string; recipe?: string; quantity?: string }[]; notes?: string };
+type OldMealData = {
+  items?: { name?: string; recipe?: string; quantity?: string }[];
+  notes?: string;
+};
 
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
@@ -79,10 +82,14 @@ function loadPantry(): PantryItem[] {
   for (const meal of Object.values(old)) {
     for (const item of (meal as OldMealData)?.items ?? []) {
       const name = item?.name?.trim();
-      if (name && !names.some((n) => n.name.toLowerCase() === name.toLowerCase())) names.push({ name, quantity: item?.quantity?.trim() ?? "" });
+      if (name && !names.some((n) => n.name.toLowerCase() === name.toLowerCase()))
+        names.push({ name, quantity: item?.quantity?.trim() ?? "" });
     }
   }
-  return names.map((entry) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, ...entry }));
+  return names.map((entry) => ({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    ...entry,
+  }));
 }
 
 function loadPlan(): MealPlan {
@@ -121,9 +128,46 @@ function sanitizeSuggestions(raw: SuggestedPlan | null): SuggestedPlan {
     if (!Array.isArray(list)) continue;
     clean[meal] = list
       .filter((d) => d && typeof d.name === "string" && typeof d.recipe === "string")
-      .map((d) => ({ ...d, usesItems: Array.isArray(d.usesItems) ? d.usesItems : [] }));
+      .map((d) => {
+        const nutrition = sanitizeNutrition(d.nutrition);
+        return {
+          name: d.name,
+          recipe: d.recipe,
+          usesItems: Array.isArray(d.usesItems) ? d.usesItems : [],
+          ...(nutrition ? { nutrition } : {}),
+        };
+      });
   }
   return clean;
+}
+
+function sanitizeNutrition(value: unknown): NutritionEstimate | null {
+  if (!value || typeof value !== "object") return null;
+  const estimate = value as Partial<NutritionEstimate>;
+  if (
+    typeof estimate.caloriesKcal !== "number" ||
+    !Number.isFinite(estimate.caloriesKcal) ||
+    estimate.caloriesKcal < 0 ||
+    typeof estimate.proteinGrams !== "number" ||
+    !Number.isFinite(estimate.proteinGrams) ||
+    estimate.proteinGrams < 0 ||
+    typeof estimate.carbsGrams !== "number" ||
+    !Number.isFinite(estimate.carbsGrams) ||
+    estimate.carbsGrams < 0 ||
+    typeof estimate.fatGrams !== "number" ||
+    !Number.isFinite(estimate.fatGrams) ||
+    estimate.fatGrams < 0 ||
+    typeof estimate.basis !== "string"
+  ) {
+    return null;
+  }
+  return {
+    caloriesKcal: estimate.caloriesKcal,
+    proteinGrams: estimate.proteinGrams,
+    carbsGrams: estimate.carbsGrams,
+    fatGrams: estimate.fatGrams,
+    basis: estimate.basis,
+  };
 }
 
 export type SuggestedPlan = Partial<Record<MealId, DishSuggestion[]>>;
@@ -132,6 +176,7 @@ export type DishSuggestion = {
   name: string;
   usesItems: string[];
   recipe: string;
+  nutrition?: NutritionEstimate;
 };
 
 const MEAL_KEYS = ["breakfast", "lunch", "snacks", "dinner"] as const;
@@ -197,9 +242,7 @@ export function useMealPlan() {
       ...prev,
       [meal]: {
         ...prev[meal],
-        dishes: prev[meal].dishes.some(
-          (d) => d.name.toLowerCase() === name.toLowerCase(),
-        )
+        dishes: prev[meal].dishes.some((d) => d.name.toLowerCase() === name.toLowerCase())
           ? prev[meal].dishes
           : [
               ...prev[meal].dishes,
