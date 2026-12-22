@@ -306,19 +306,23 @@ function Home() {
     }
   };
 
+  
   const askAi = async () => {
     setLoading(true);
     setError(null);
     try {
-      const result = await const savedPreferences = getFoodPreferences();
+      const savedPreferences = getFoodPreferences();
 
-const savedPreferences = getFoodPreferences();
-const result = await getPlan({
-  data: {
-    items: pantry.map((it) => ({ name: it.name, quantity: it.quantity ?? "" })),
-    preferences: savedPreferences,
-  },
-});
+      const result = await getPlan({
+        data: {
+          items: pantry.map((it) => ({
+            name: it.name,
+            quantity: it.quantity ?? "",
+          })),
+          preferences: savedPreferences,
+        },
+      });
+
       if (result.error) {
         setError(result.error);
       } else {
@@ -334,6 +338,7 @@ const result = await getPlan({
 
   return (
     <main className="mx-auto min-h-screen max-w-2xl px-4 pb-16 pt-8 sm:px-6">
+    <FoodPreferences />
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
