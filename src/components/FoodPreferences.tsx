@@ -22,7 +22,20 @@ const STORAGE_KEY = "mom-secret-preferences";
 export function getFoodPreferences(): FoodPreferencesData {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? { ...defaultPreferences, ...JSON.parse(saved) } : defaultPreferences;
+    if (!saved) return defaultPreferences;
+    const parsed: unknown = JSON.parse(saved);
+    if (!parsed || typeof parsed !== "object") return defaultPreferences;
+    const value = parsed as Partial<Record<keyof FoodPreferencesData, unknown>>;
+    const list = (input: unknown) =>
+      Array.isArray(input) ? input.filter((item): item is string => typeof item === "string") : [];
+    return {
+      cuisines: list(value.cuisines),
+      diet: typeof value.diet === "string" && value.diet ? value.diet : defaultPreferences.diet,
+      allergens: list(value.allergens),
+      healthGoals: list(value.healthGoals),
+      dislikedIngredients:
+        typeof value.dislikedIngredients === "string" ? value.dislikedIngredients : "",
+    };
   } catch {
     return defaultPreferences;
   }
@@ -44,14 +57,25 @@ const goalsList = [
 ];
 
 export default function FoodPreferences() {
-  const [preferences, setPreferences] =
-    useState<FoodPreferencesData>(getFoodPreferences);
+  const [preferences, setPreferences] = useState<FoodPreferencesData>(defaultPreferences);
+  const [loaded, setLoaded] = useState(false);
 
   const [customAllergen, setCustomAllergen] = useState("");
 
+  // Saved preferences live in the browser, so read them only after the page has loaded.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
-  }, [preferences]);
+    setPreferences(getFoodPreferences());
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+    } catch {
+      // Storage can be unavailable (private mode); preferences then last for this visit only.
+    }
+  }, [preferences, loaded]);
 
   function toggleItem(key: "cuisines" | "allergens" | "healthGoals", item: string) {
     setPreferences((previous) => ({

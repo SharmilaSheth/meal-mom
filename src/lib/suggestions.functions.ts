@@ -7,8 +7,17 @@ const IngredientInputSchema = z.object({
   quantity: z.string().trim().max(120),
 });
 
+const PreferencesInputSchema = z.object({
+  cuisines: z.array(z.string().trim().max(60)).max(30).default([]),
+  diet: z.string().trim().max(60).default("No restriction"),
+  allergens: z.array(z.string().trim().max(60)).max(40).default([]),
+  healthGoals: z.array(z.string().trim().max(60)).max(30).default([]),
+  dislikedIngredients: z.string().trim().max(500).default(""),
+});
+
 const PlanInputSchema = z.object({
   items: z.array(IngredientInputSchema).min(1).max(60),
+  preferences: PreferencesInputSchema.optional(),
 });
 
 const NutritionSchema = z.object({
@@ -64,22 +73,27 @@ export const planMeals = createServerFn({ method: "POST" })
       RateLimitError,
     } = await import("@lovable.dev/ai-gateway");
 
-    const prompt = IMPORTANT FOOD PREFERENCES:
-- Preferred cuisines: ${JSON.stringify(data.preferences?.cuisines ?? [])}
-- Dietary type: ${data.preferences?.diet ?? "No restriction"}
-- Allergens to strictly avoid: ${JSON.stringify(data.preferences?.allergens ?? [])}
-- Health goals: ${JSON.stringify(data.preferences?.healthGoals ?? [])}
-- Disliked ingredients: ${data.preferences?.dislikedIngredients ?? "None"}
+    const preferences = data.preferences;
+    const preferencesPrompt = `IMPORTANT FOOD PREFERENCES:
+- Preferred cuisines: ${JSON.stringify(preferences?.cuisines ?? [])}
+- Dietary type: ${preferences?.diet || "No restriction"}
+- Allergens to strictly avoid: ${JSON.stringify(preferences?.allergens ?? [])}
+- Health goals: ${JSON.stringify(preferences?.healthGoals ?? [])}
+- Disliked ingredients: ${preferences?.dislikedIngredients || "None"}
 
 Follow these preferences when creating every recipe.
 Never include selected allergens, even if they are available in the pantry.
-Avoid disliked ingredients.`You are a practical family meal planner. Use the family's available ingredients and quantities to create two simple, child-friendly ideas for each meal: breakfast, lunch, snacks, and dinner. Do not rely on ingredients that are not listed, except water. Respect the quantities and never suggest using more than the family has. Recipes must be clear and easy to follow.
+Avoid disliked ingredients.`;
+
+    const prompt = `You are a practical family meal planner. Use the family's available ingredients and quantities to create two simple, child-friendly ideas for each meal: breakfast, lunch, snacks, and dinner. Do not rely on ingredients that are not listed, except water. Respect the quantities and never suggest using more than the family has. Recipes must be clear and easy to follow.
 
 Also estimate nutrition for each listed pantry item at the full available quantity (or one typical item if no quantity is given), and for each recipe per serving. These are approximate estimates, not medical advice. Use non-negative numbers for caloriesKcal, proteinGrams, carbsGrams, and fatGrams. Give a short basis such as "all 6 eggs", "1 medium tomato", or "per serving".
 
 Return only a JSON object with a pantryNutrition array and a plan object. Use each pantry item name exactly as supplied. The pantryNutrition array must have one object per pantry item, shaped like {"name":"exact pantry item name","nutrition":{"caloriesKcal":0,"proteinGrams":0,"carbsGrams":0,"fatGrams":0,"basis":"basis"}}.
 
 The plan object must contain breakfast, lunch, snacks, and dinner arrays, each with exactly two complete dish objects. Each dish must have this shape: {"name":"dish name","usesItems":["ingredient"],"recipe":"ingredients and numbered steps","nutrition":{"caloriesKcal":0,"proteinGrams":0,"carbsGrams":0,"fatGrams":0,"basis":"per serving"}}. Do not return empty meal lists.
+
+${preferencesPrompt}
 
 Pantry items and available quantities:
 ${JSON.stringify(data.items)}`;
