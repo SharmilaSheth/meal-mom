@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { MealSection } from "@/components/MealSection";
 import { NutritionSummary } from "@/components/NutritionSummary";
+import { getFoodPreferences } from "@/components/FoodPreferences";
 import FoodPreferences from "@/components/FoodPreferences";
 import { MEALS, useMealPlan, type DishSuggestion, type MealId } from "@/lib/meal-store";
 import { planMeals, transcribeIngredientAudio } from "@/lib/suggestions.functions";
@@ -309,11 +310,14 @@ function Home() {
     setLoading(true);
     setError(null);
     try {
-      const result = await getPlan({
-        data: {
-          items: pantry.map((it) => ({ name: it.name, quantity: it.quantity ?? "" })),
-        },
-      });
+      const result = await const savedPreferences = getFoodPreferences();
+
+const result = await getPlan({
+  data: {
+    items: pantry.map((it) => ({ name: it.name, quantity: it.quantity ?? "" })),
+    preferences: savedPreferences,
+  },
+});
       if (result.error) {
         setError(result.error);
       } else {
