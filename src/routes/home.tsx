@@ -312,6 +312,7 @@ function Home() {
     try {
       const result = await const savedPreferences = getFoodPreferences();
 
+const savedPreferences = getFoodPreferences();
 const result = await getPlan({
   data: {
     items: pantry.map((it) => ({ name: it.name, quantity: it.quantity ?? "" })),
