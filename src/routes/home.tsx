@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { MealSection } from "@/components/MealSection";
 import { NutritionSummary } from "@/components/NutritionSummary";
+import FoodPreferences from "@/components/FoodPreferences";
 import { MEALS, useMealPlan, type DishSuggestion, type MealId } from "@/lib/meal-store";
 import { planMeals, transcribeIngredientAudio } from "@/lib/suggestions.functions";
 
