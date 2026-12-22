@@ -64,7 +64,16 @@ export const planMeals = createServerFn({ method: "POST" })
       RateLimitError,
     } = await import("@lovable.dev/ai-gateway");
 
-    const prompt = `You are a practical family meal planner. Use the family's available ingredients and quantities to create two simple, child-friendly ideas for each meal: breakfast, lunch, snacks, and dinner. Do not rely on ingredients that are not listed, except water. Respect the quantities and never suggest using more than the family has. Recipes must be clear and easy to follow.
+    const prompt = IMPORTANT FOOD PREFERENCES:
+- Preferred cuisines: ${JSON.stringify(data.preferences?.cuisines ?? [])}
+- Dietary type: ${data.preferences?.diet ?? "No restriction"}
+- Allergens to strictly avoid: ${JSON.stringify(data.preferences?.allergens ?? [])}
+- Health goals: ${JSON.stringify(data.preferences?.healthGoals ?? [])}
+- Disliked ingredients: ${data.preferences?.dislikedIngredients ?? "None"}
+
+Follow these preferences when creating every recipe.
+Never include selected allergens, even if they are available in the pantry.
+Avoid disliked ingredients.`You are a practical family meal planner. Use the family's available ingredients and quantities to create two simple, child-friendly ideas for each meal: breakfast, lunch, snacks, and dinner. Do not rely on ingredients that are not listed, except water. Respect the quantities and never suggest using more than the family has. Recipes must be clear and easy to follow.
 
 Also estimate nutrition for each listed pantry item at the full available quantity (or one typical item if no quantity is given), and for each recipe per serving. These are approximate estimates, not medical advice. Use non-negative numbers for caloriesKcal, proteinGrams, carbsGrams, and fatGrams. Give a short basis such as "all 6 eggs", "1 medium tomato", or "per serving".
 
